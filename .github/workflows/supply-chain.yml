@@ -15,9 +15,22 @@ on:
           Directories outside the workspace, one per line, each with its own
           Cargo.toml and Cargo.lock (e.g. a fuzz tree or a site excluded from
           the workspace). The deny job checks each one's bans, licenses, and
-          sources against the root's deny.toml, unlocked.
+          sources against the root's deny.toml, unlocked. Every tracked
+          Cargo.lock below the root must be listed: one that is not fails
+          the job.
         type: string
         default: ""
+      locked:
+        description: >-
+          Which lockfiles the advisory check requires to match their
+          manifests: `root` (the root Cargo.lock only) or `all` (every
+          tracked Cargo.lock), passed to cargo-lockpatrol. With `all`, a tree
+          whose lockfile has fallen behind its Cargo.toml fails instead of
+          being re-resolved, so ask for it only when something else keeps
+          those lockfiles current, such as a hook or a `--locked` build of
+          each tree.
+        type: string
+        default: root
 
 env:
   CARGO_TERM_COLOR: always
@@ -29,8 +42,14 @@ jobs:
   # cargo deny checks licenses, bans and sources. Advisories run through
   # cargo-lockpatrol, which reads the one ignore list in the caller's
   # `deny.toml` and covers every tracked Cargo.lock rather than the root one
-  # alone. Its default `locked: root` fails a root Cargo.lock that
-  # disagrees with its manifests as broken rather than re-resolving it.
+  # alone. Its `locked: root` fails a root Cargo.lock that disagrees with
+  # its manifests as broken rather than re-resolving it, and `locked: all`
+  # does the same for every tracked one.
+  #
+  # The three checks run whatever the ones before them found, so one red
+  # run reports a ban, an advisory, and an excluded tree's license together.
+  # They do not run after a failed install, since cargo-lockpatrol runs
+  # cargo-deny too.
   deny:
     name: License & Dependency Check
     runs-on: ubuntu-latest
@@ -49,6 +68,7 @@ jobs:
       # `cargo-binstall`, checks no checksum, and it quietly installs a tool
       # missing from the action's manifest instead of failing.
       - name: Install cargo-deny
+        id: install-deny
         uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-deny
@@ -63,17 +83,27 @@ jobs:
         run: cargo-deny --workspace --locked check bans licenses sources
 
       - name: Check advisories in every lockfile
+        if: ${{ !cancelled() && steps.install-deny.outcome == 'success' }}
         uses: padamson/cargo-lockpatrol@e791845e4a03af540c2348755c3695041cdd54fd # v0.2.0
+        with:
+          locked: ${{ inputs.locked }}
 
       # After the advisory check, because these runs are not --locked: a tree
       # outside the workspace keeps its own lockfile, which goes stale
       # whenever a dependency it shares with the workspace moves, and a
-      # locked run would turn that routine drift red. Unlocked, cargo-deny
-      # re-resolves a stale lockfile in the checkout, so it has to run after
-      # cargo-lockpatrol has read the committed one. Every directory is
-      # checked before the step fails, so one red run names them all.
+      # locked run would turn that routine drift red. A caller that wants a
+      # stale one to fail passes `locked: all`, and cargo-lockpatrol fails
+      # it. Unlocked, cargo-deny re-resolves a stale lockfile in the
+      # checkout, so it has to run after cargo-lockpatrol has read the
+      # committed one. Every directory is checked before the step fails, so
+      # one red run names them all.
+      #
+      # It runs with an empty list too, to fail a tracked Cargo.lock below
+      # the root that the list leaves out: cargo-lockpatrol checks that
+      # tree's advisories, so nothing else would say its bans, licenses, and
+      # sources went unchecked.
       - name: Run cargo deny on the excluded manifests
-        if: inputs.deny-manifests != ''
+        if: ${{ !cancelled() && steps.install-deny.outcome == 'success' }}
         env:
           DENY_MANIFESTS: ${{ inputs.deny-manifests }}
         # A directory without a tracked Cargo.lock fails: cargo-lockpatrol
@@ -81,17 +111,24 @@ jobs:
         run: |
           set -euo pipefail
           status=0
+          declare -A listed=()
           # The list comes in on fd 3, so nothing in the loop that reads
           # stdin can swallow the rest of it.
           while read -r dir <&3; do
             dir=${dir%/}
             if [ -z "$dir" ]; then continue; fi
+            # The tracked lockfile's path as git spells it, which is what
+            # the check after this loop compares, so `./fuzz` and
+            # `crates/../fuzz` both name `fuzz`. Empty when it is not tracked.
+            # `:(literal)`, so a `*` in a name matches only itself.
+            IFS= read -r -d '' lock < <(git ls-files -z -- ":(literal)$dir/Cargo.lock" 2> /dev/null) || lock=
+            if [ -n "$lock" ]; then listed[${lock%/Cargo.lock}]=1; fi
             if [ ! -f "$dir/Cargo.toml" ]; then
               echo "::error::deny-manifests names '$dir', which has no Cargo.toml"
               status=1
               continue
             fi
-            if ! git ls-files --error-unmatch "$dir/Cargo.lock" > /dev/null 2>&1; then
+            if [ -z "$lock" ]; then
               echo "::error::deny-manifests names '$dir', which has no tracked Cargo.lock, so no advisory check covers it"
               status=1
               continue
@@ -101,6 +138,16 @@ jobs:
               check bans licenses sources || status=1
             echo "::endgroup::"
           done 3<<< "$DENY_MANIFESTS"
+          # The pathspec cargo-lockpatrol uses, less the root. -z, so git
+          # does not quote a path with a non-ASCII character in it, and %q,
+          # so a path with a newline in it cannot start a workflow command.
+          while IFS= read -r -d '' lock; do
+            dir=${lock%/Cargo.lock}
+            if [ -z "${listed[$dir]:-}" ]; then
+              printf '::error::%q is tracked, so its advisories are checked, but deny-manifests does not name %q, so its bans, licenses, and sources are not; add it to deny-manifests\n' "$lock" "$dir"
+              status=1
+            fi
+          done < <(git ls-files -z ':(glob)*/**/Cargo.lock')
           exit "$status"
 
   supply-chain:

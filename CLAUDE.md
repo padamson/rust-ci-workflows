@@ -24,12 +24,15 @@ What the self-test does not prove:
   skipped) mutates nothing, so when the skipped push changed a `.rs` file,
   run `gh workflow run mutation-sweep.yml --ref main` as well.
 - **The semver check itself.** The fixture is `publish = false`, so
-  `semver-preview.yml` exercises only its crate listing; its `setup` step
-  and the cargo-semver-checks install and run are first exercised by a
-  caller with a published crate.
-- **A failing excluded manifest.** `fixtures/excluded` proves that
+  `semver-preview.yml` exercises only its crate listing; its crates.io
+  index probe, its `setup` step, and the cargo-semver-checks install and
+  run are first exercised by a caller with a published crate.
+- **A failing deny job.** `fixtures/excluded` proves that
   `supply-chain.yml`'s `deny-manifests` step runs and passes, not that it
-  fails on a bad license or source.
+  fails on a bad license or source or on an unlisted `Cargo.lock`, nor that
+  the later checks still run after an earlier one fails. The step's script
+  can be run against a scratch repo to check the first two; the third waits
+  for a caller's red run.
 
 ## Development commands
 

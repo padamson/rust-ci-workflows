@@ -6,6 +6,23 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `supply-chain.yml`: a `locked` input for the advisory check, `root` (the
+  default) or `all`. With `all`, every tracked `Cargo.lock` must match its
+  manifests.
+
+### Changed
+
+- **Breaking:** `supply-chain.yml` fails on a tracked `Cargo.lock` below
+  the root whose directory is not in `deny-manifests`. Such a tree had its
+  advisories checked but not its bans, licenses, or sources.
+- `supply-chain.yml`: the deny job runs the advisory check and the
+  `deny-manifests` checks even when an earlier check failed, so one run
+  reports every failure.
+- `semver-preview.yml` asks the crates.io sparse index, not the API,
+  whether a crate is published.
+
 ## [0.2.0] - 2026-11-19
 
 ### Added

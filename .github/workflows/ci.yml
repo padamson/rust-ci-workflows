@@ -113,6 +113,11 @@ jobs:
     uses: ./.github/workflows/supply-chain.yml # zizmor: ignore[self-repository]
     with:
       deny-manifests: fixtures/excluded
+      # `all` rather than the default, so a run shows the input reaching
+      # cargo-lockpatrol (`root` is also cargo-lockpatrol's own default). The
+      # commit hook keeps fixtures/excluded/Cargo.lock current, which is
+      # what `all` asks of a caller.
+      locked: all
 
   semver-preview:
     uses: ./.github/workflows/semver-preview.yml # zizmor: ignore[self-repository]

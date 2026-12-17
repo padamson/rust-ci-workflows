@@ -35,16 +35,23 @@ since they run only on manual and scheduled runs.
 vet` (a release binary from install-action, so Dependabot moves its version
 with the action's pin). A repo with no `supply-chain/audits.toml` skips vet, except on a tag,
 where it fails: with no store, nothing vets what the release publishes.
-Release workflows call it on the tag for that reason. Its input:
+Release workflows call it on the tag for that reason. The deny job runs its
+three checks whatever the earlier ones found, so one red run shows a
+license failure and an advisory together. Its inputs:
 
 | Input | Type | Default | What it does |
 |---|---|---|---|
-| `deny-manifests` | string | `""` | Directories outside the workspace, one per line, each with its own `Cargo.toml` and a tracked `Cargo.lock` (a fuzz tree, say). The deny job runs `cargo deny --workspace check bans licenses sources` on each with the root's `deny.toml`, and fails on a directory without a tracked lockfile, since the advisory check would have skipped it. |
+| `deny-manifests` | string | `""` | Directories outside the workspace, one per line, each with its own `Cargo.toml` and a tracked `Cargo.lock` (a fuzz tree, say). The deny job runs `cargo deny --workspace check bans licenses sources` on each with the root's `deny.toml`. It fails on a directory without a tracked lockfile, since the advisory check would have skipped it, and on a tracked `Cargo.lock` below the root whose directory is not listed, since its bans, licenses, and sources would go unchecked. |
+| `locked` | string | `root` | Which lockfiles the advisory check requires to match their manifests: `root` (the root `Cargo.lock`) or `all` (every tracked one). Passed to cargo-lockpatrol. |
 
-Those runs are not `--locked`. An excluded tree's lockfile goes stale
-whenever a dependency it shares with the workspace moves, and a locked run
-would fail on that routine drift; a pre-commit hook is the place to catch
-it. They run after the advisory check, which reads the committed lockfiles.
+The `deny-manifests` runs are not `--locked`. An excluded tree's lockfile
+goes stale whenever a dependency it shares with the workspace moves, and a
+locked run would fail on that routine drift; a pre-commit hook is the place
+to catch it. They run after the advisory check, which reads the committed
+lockfiles. A repo whose hook or CI already fails a stale excluded lockfile
+(a `--locked` build of each tree, say) can pass `locked: all`, and the
+advisory check then fails a stale one too, rather than checking a
+re-resolved graph.
 
 `mutation.yml` runs `cargo mutants --in-diff` over the lines a push or pull
 request changed, and the full sweep on a manual or scheduled run. A
