@@ -32,9 +32,26 @@ repos:
         types: [rust]
         pass_filenames: false
 
+      # fixtures/excluded is its own workspace, so the two hooks above never
+      # reach it. Locked here, unlike CI's unlocked deny run on it: a hook is
+      # where a stale excluded lockfile gets caught.
+      - id: cargo-fmt-excluded
+        name: cargo fmt (fixtures/excluded)
+        entry: cargo fmt --check --manifest-path fixtures/excluded/Cargo.toml
+        language: system
+        files: ^fixtures/excluded/
+        pass_filenames: false
+
+      - id: cargo-clippy-excluded
+        name: cargo clippy (fixtures/excluded)
+        entry: cargo clippy --manifest-path fixtures/excluded/Cargo.toml --all-targets --locked -- -D warnings
+        language: system
+        files: ^fixtures/excluded/
+        pass_filenames: false
+
       - id: cargo-nextest
         name: cargo nextest
-        entry: cargo nextest run --locked
+        entry: cargo nextest run --workspace --locked
         language: system
         types: [rust]
         pass_filenames: false

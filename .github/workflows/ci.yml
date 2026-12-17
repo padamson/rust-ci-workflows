@@ -2,9 +2,12 @@ name: CI
 
 # Lints the workflows, then calls each reusable workflow against the fixture
 # crate at the repo root, so a change to one runs end to end before it is
-# tagged. The weekly and manual runs also exercise the sharded full mutation
-# sweep, which is the only run that mutates the fixture when a push leaves
-# `src/` alone.
+# tagged. The weekly run catches what moved outside the repo (a retagged
+# action pin, say). A manual run re-runs a push that `[skip ci]` skipped:
+# `gh workflow run ci.yml --ref main`. It mutates nothing, since the
+# per-diff run needs a push's range, and the full mutation sweep is in
+# mutation-sweep.yml, so recovering a skipped run does not start it. When
+# the skipped push changed Rust source, run that sweep on the ref as well.
 
 on:
   push:
@@ -102,7 +105,7 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Run tests
-        run: cargo nextest run --locked
+        run: cargo nextest run --workspace --locked
 
   # zizmor's self-repository audit asks for `$/` in place of `./`, which
   # actionlint 1.7.12 rejects. Revisit when actionlint accepts `$/`.
@@ -114,7 +117,10 @@ jobs:
   semver-preview:
     uses: ./.github/workflows/semver-preview.yml # zizmor: ignore[self-repository]
 
+  # The per-diff run only. mutation.yml runs the full sweep on a manual or
+  # scheduled run, and mutation-sweep.yml is where that sweep lives.
   mutation:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     uses: ./.github/workflows/mutation.yml # zizmor: ignore[self-repository]
     with:
       shards: 2

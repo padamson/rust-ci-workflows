@@ -1,0 +1,26 @@
+name: Mutation sweep
+
+# The full mutation sweep against the fixture crate, sharded in two, so a
+# change to mutation.yml's sweep jobs runs end to end before it is tagged:
+# `gh workflow run mutation-sweep.yml --ref <branch>`. It lives apart from
+# ci.yml so that recovering a run `[skip ci]` skipped does not start it.
+
+on:
+  schedule:
+    # Weekly Saturday 5am ET
+    - cron: '0 9 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # zizmor's self-repository audit asks for `$/` in place of `./`, which
+  # actionlint 1.7.12 rejects. Revisit when actionlint accepts `$/`.
+  mutation:
+    uses: ./.github/workflows/mutation.yml # zizmor: ignore[self-repository]
+    with:
+      shards: 2
+      mutants-args: --jobs 2
+      # SELFTEST_SETUP: see src/lib.rs.
+      setup: echo "SELFTEST_SETUP=1" >> "$GITHUB_ENV"

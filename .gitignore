@@ -2,3 +2,9 @@
 /fixtures/*/target
 /mutants.out
 /mutants.out.old
+
+# Agent skills installed with `npx skills add`. The content is fetched, not
+# vendored; the Claude Code entries are symlinks into .agents/, which would
+# dangle in a clone that has not run the install.
+/.agents/skills/
+/.claude/skills/
