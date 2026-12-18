@@ -1,15 +1,17 @@
 # CLAUDE.md
 
-This repo holds reusable GitHub Actions workflows (`on: workflow_call`)
-that the Rust repos call from their `security.yml` and `release.yml`:
-`supply-chain.yml`, `mutation.yml`, and `semver-preview.yml`. `README.md`
-says what each does and how to call it.
+This repo holds reusable GitHub Actions workflows (`on: workflow_call`),
+composite actions (`actions/`), and pre-commit hooks (`.pre-commit-hooks.yaml`)
+that the Rust repos call from their `security.yml`, `test.yml`, `release.yml`,
+and `.pre-commit-config.yaml`: `supply-chain.yml`, `mutation.yml`,
+`semver-preview.yml`, and `actions/skill-version`. `README.md` says what each
+does and how to call it.
 
 The crate at the root (`rust-ci-workflows-selftest`) is a fixture, not a
-library. `ci.yml` calls the three workflows against it through `./`, so a
-change runs end to end on the push before it is tagged, and
-`mutation-sweep.yml` calls `mutation.yml` for the full sweep. Keep its
-tests killing every mutant: the per-diff mutation run is part of this
+library. `ci.yml` calls the three workflows and `actions/skill-version`
+against it through `./`, so a change runs end to end on the push before it is
+tagged, and `mutation-sweep.yml` calls `mutation.yml` for the full sweep. Keep
+its tests killing every mutant: the per-diff mutation run is part of this
 repo's CI.
 
 What the self-test does not prove:
@@ -34,10 +36,19 @@ What the self-test does not prove:
   can be run against a scratch repo to check the first two; the third waits
   for a caller's red run.
 
+- **A failing skill version check in CI.** This repo has no `skills/`
+  directory, so `ci.yml`'s `skill-version` job proves that
+  `actions/skill-version` resolves `scripts/check-skill-version-bumped.sh` via
+  `$GITHUB_ACTION_PATH` and runs cleanly against a full-history checkout with
+  no skill changes. `scripts/test-check-skill-version-bumped.sh` covers the
+  script's pass and fail cases in temporary git repos.
+
 ## Development commands
 
-    actionlint                              # lint every workflow
+    actionlint                              # lint workflows (and local action metadata via ci.yml)
     zizmor --offline .                      # security audit (CI runs it online)
+    scripts/test-check-skill-version-bumped.sh
+    prek validate-manifest .pre-commit-hooks.yaml
     cargo fmt --check
     cargo clippy --all-targets --locked -- -D warnings
     cargo fmt --check --manifest-path fixtures/excluded/Cargo.toml
@@ -47,7 +58,9 @@ What the self-test does not prove:
     cargo deny --workspace --locked check
     cargo vet
 
-`prek install` once per clone puts the first seven behind the commit hook.
+`prek install` once per clone puts actionlint, zizmor, the script
+self-tests, and the fixture's fmt, clippy, and nextest checks behind the
+commit hook.
 The tools come from: actionlint, a release binary
 (https://github.com/rhysd/actionlint/releases), checked against its
 checksums file; zizmor, `cargo install --locked zizmor`; the cargo

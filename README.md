@@ -1,15 +1,15 @@
 # rust-ci-workflows
 
-Reusable GitHub Actions workflows for the CI gates my Rust repos share:
-cargo-deny and cargo-vet, mutation testing, and a semver preview. Each repo
-calls them from its own `security.yml` instead of carrying copies of the
-jobs, so a fix to a gate is one release here and a Dependabot bump in each
-repo.
+Reusable GitHub Actions workflows, composite actions, and pre-commit hooks for
+the gates my Rust repos share: cargo-deny and cargo-vet, mutation testing, a
+semver preview, and a skill version guard. Each repo calls the workflows and
+actions and pins the hooks here instead of carrying copies, so a fix to a gate
+is one release here and a Dependabot bump in each repo.
 
-This covers the CI half only. The local half stays in each repo, since a
-pre-commit hook cannot call a workflow: the prek hooks, `deny.toml`,
-`supply-chain/`, `.cargo/mutants.toml`, and `.config/nextest.toml`. The
-workflows read those files from the caller's checkout.
+Repo-specific config and crate-level local hooks stay in each repo:
+`deny.toml`, `supply-chain/`, `.cargo/mutants.toml`, `.config/nextest.toml`,
+and the local `cargo` hooks. The workflows read those config files from the
+caller's checkout.
 
 ## The workflows
 
@@ -120,12 +120,65 @@ other jobs but wants the full mutation sweep on manual runs only puts `if:
 github.event_name != 'schedule'` on its `mutation` job. A job only one repo
 needs (a fuzz smoke test, say) stays a local job beside the calls.
 
+## Composite actions
+
+Single-script checks ship as composite actions under `actions/`, so they run
+against the caller's checkout through `$GITHUB_ACTION_PATH` (one checkout,
+no `<caller job> / <called job>` check-name prefix, and usable as steps inside
+existing jobs):
+
+| Action | Script | Requires |
+|---|---|---|
+| `actions/skill-version` | `scripts/check-skill-version-bumped.sh` | `actions/checkout` with `fetch-depth: 0` |
+
+`actions/skill-version` fails when any file under `skills/<name>/` changes
+without bumping `metadata.version` (a double-quoted string under `metadata:` in
+`skills/<name>/SKILL.md`) relative to the PR base branch or the previous push
+tip. It rejects a shallow checkout up front so a caller missing `fetch-depth:
+0` cannot pass silently, and exits 0 with a notice when there is no reachable
+base (first push, manual run, or rewritten history). It takes no inputs:
+
+```yaml
+  skill-version:
+    name: Skill version guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@<sha> # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: padamson/rust-ci-workflows/actions/skill-version@<sha> # v0.4.0
+```
+
+## Pre-commit hooks
+
+[`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) exposes the script-based
+gates for `prek` / `pre-commit`:
+
+| Hook id | Script | Runs on |
+|---|---|---|
+| `skill-version-bumped` | `scripts/check-skill-version-bumped.sh` | `^skills/` |
+
+Pin the repo by commit SHA with the version in a comment so Dependabot's
+`pre-commit` entry moves the pin:
+
+```yaml
+repos:
+  - repo: https://github.com/padamson/rust-ci-workflows
+    rev: <sha> # frozen: v0.4.0
+    hooks:
+      - id: skill-version-bumped
+```
+
 ## Versions
 
 Releases are tagged `vX.Y.Z`, and the history is in
 [`CHANGELOG.md`](CHANGELOG.md). Renaming a job (and so a required check),
 removing or renaming an input, or making a gate stricter by default is a
-breaking change. While the version is 0.x that means a minor bump.
+breaking change. While the version is 0.x that means a minor bump. Because
+Dependabot tracks `github-actions` workflow pins and `pre-commit` hook pins
+separately, release notes say which ecosystem a change affects.
 
 A release reaches every calling repo within one Dependabot cycle, so
 rust-project-template takes each release first, and the callers' Dependabot

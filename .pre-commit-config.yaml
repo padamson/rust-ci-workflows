@@ -8,14 +8,14 @@ repos:
         name: actionlint
         entry: actionlint
         language: system
-        files: ^\.github/workflows/
+        files: ^(\.github/workflows/|actions/)
         pass_filenames: false
 
       - id: zizmor
         name: zizmor
         entry: zizmor --offline .
         language: system
-        files: ^\.github/
+        files: ^(\.github/|actions/|\.pre-commit-(config|hooks)\.yaml$)
         pass_filenames: false
 
       - id: cargo-fmt
@@ -54,4 +54,11 @@ repos:
         entry: cargo nextest run --workspace --locked
         language: system
         types: [rust]
+        pass_filenames: false
+
+      - id: script-tests
+        name: script self-tests
+        entry: scripts/test-check-skill-version-bumped.sh
+        language: system
+        files: ^scripts/
         pass_filenames: false

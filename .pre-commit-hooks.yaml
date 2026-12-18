@@ -1,0 +1,7 @@
+- id: skill-version-bumped
+  name: skill version bumped
+  description: Skill edits must bump metadata.version so installed consumers see updates
+  entry: scripts/check-skill-version-bumped.sh
+  language: script
+  pass_filenames: false
+  files: ^skills/

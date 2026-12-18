@@ -73,6 +73,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: zizmor --format github .
 
+      - name: Run script tests
+        run: scripts/test-check-skill-version-bumped.sh
+
   fixture:
     name: Fixture checks
     runs-on: ubuntu-latest
@@ -121,6 +124,18 @@ jobs:
 
   semver-preview:
     uses: ./.github/workflows/semver-preview.yml # zizmor: ignore[self-repository]
+
+  skill-version:
+    name: Skill version guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./actions/skill-version # zizmor: ignore[self-repository]
 
   # The per-diff run only. mutation.yml runs the full sweep on a manual or
   # scheduled run, and mutation-sweep.yml is where that sweep lives.

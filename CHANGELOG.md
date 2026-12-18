@@ -6,6 +6,15 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `actions/skill-version` composite action and the `skill-version-bumped`
+  pre-commit hook (`.pre-commit-hooks.yaml`,
+  `scripts/check-skill-version-bumped.sh`): fail when content under
+  `skills/<name>/` changes without bumping `metadata.version` in
+  `skills/<name>/SKILL.md`. Affects both `github-actions` and `pre-commit`
+  pins.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

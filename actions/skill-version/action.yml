@@ -1,0 +1,50 @@
+name: Skill version guard
+description: >-
+  Fail when content under skills/<name>/ changes without bumping
+  metadata.version in skills/<name>/SKILL.md. Requires an actions/checkout step
+  with fetch-depth: 0 beforehand.
+
+runs:
+  using: composite
+  steps:
+    # The base is the PR base branch's current tip (not the event payload's
+    # snapshot, which goes stale when the base moves), the merge queue's base
+    # SHA, or the previous tip on a push. On a first push, manual run,
+    # scheduled run, or rewritten push history there is no shared ancestor, so
+    # the step exits cleanly; on pull_request and merge_group a missing or
+    # unreachable base fails closed so a misconfigured checkout cannot skip the
+    # gate.
+    - name: Check skill versions against the base
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE_REF: ${{ github.base_ref }}
+        BEFORE: ${{ github.event.before }}
+        MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+      run: |
+        set -euo pipefail
+        if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null || true)" != true ]; then
+          echo "::error::skill-version must run inside a git checkout; run actions/checkout with fetch-depth: 0 beforehand."
+          exit 1
+        fi
+        if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+          echo "::error::skill-version requires full git history; pass fetch-depth: 0 to actions/checkout."
+          exit 1
+        fi
+
+        case "$EVENT" in
+          pull_request) base="${BASE_REF:+origin/$BASE_REF}" ;;
+          merge_group)  base="$MERGE_GROUP_BASE" ;;
+          *)            base="$BEFORE" ;;
+        esac
+
+        if [ -z "$base" ] || ! git merge-base "$base" HEAD >/dev/null 2>&1; then
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; then
+            echo "::error::$EVENT base '$base' does not resolve or shares no history with HEAD; ensure actions/checkout ran with fetch-depth: 0."
+            exit 1
+          fi
+          echo "No reachable base (first push, manual run, or rewritten history); nothing to compare."
+          exit 0
+        fi
+
+        "$GITHUB_ACTION_PATH/../../scripts/check-skill-version-bumped.sh" --base "$base"
