@@ -110,6 +110,12 @@ jobs:
       - name: Run tests
         run: cargo nextest run --workspace --locked
 
+      - name: Run sibling-reqs self-tests
+        run: scripts/test-check-sibling-reqs.sh
+
+      - name: Check workspace sibling requirements
+        uses: ./actions/sibling-reqs # zizmor: ignore[self-repository]
+
   # zizmor's self-repository audit asks for `$/` in place of `./`, which
   # actionlint 1.7.12 rejects. Revisit when actionlint accepts `$/`.
   supply-chain:

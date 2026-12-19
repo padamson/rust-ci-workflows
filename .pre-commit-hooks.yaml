@@ -5,3 +5,11 @@
   language: script
   pass_filenames: false
   files: ^skills/
+
+- id: sibling-reqs
+  name: sibling requirements current
+  description: Each publishable crate requires its workspace siblings at their full current versions
+  entry: scripts/check-sibling-reqs.sh
+  language: script
+  pass_filenames: false
+  files: (^|/)Cargo\.toml$

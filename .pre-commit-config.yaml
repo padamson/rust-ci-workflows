@@ -56,9 +56,16 @@ repos:
         types: [rust]
         pass_filenames: false
 
-      - id: script-tests
-        name: script self-tests
+      - id: skill-version-tests
+        name: skill-version self-tests
         entry: scripts/test-check-skill-version-bumped.sh
         language: system
-        files: ^scripts/
+        files: ^(scripts/check-skill-version-bumped\.sh|scripts/test-check-skill-version-bumped\.sh|actions/skill-version/)
+        pass_filenames: false
+
+      - id: sibling-reqs-tests
+        name: sibling-reqs self-tests
+        entry: scripts/test-check-sibling-reqs.sh
+        language: system
+        files: ^(scripts/check-sibling-reqs\.sh|scripts/test-check-sibling-reqs\.sh|actions/sibling-reqs/)
         pass_filenames: false

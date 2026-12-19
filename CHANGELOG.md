@@ -6,6 +6,14 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `actions/sibling-reqs` composite action and the `sibling-reqs` pre-commit
+  hook (`.pre-commit-hooks.yaml`, `scripts/check-sibling-reqs.sh`): fail when
+  a publishable crate requires a workspace sibling at anything other than that
+  sibling's full current version. Affects both `github-actions` and
+  `pre-commit` pins.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

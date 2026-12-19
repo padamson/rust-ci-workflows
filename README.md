@@ -2,9 +2,10 @@
 
 Reusable GitHub Actions workflows, composite actions, and pre-commit hooks for
 the gates my Rust repos share: cargo-deny and cargo-vet, mutation testing, a
-semver preview, and a skill version guard. Each repo calls the workflows and
-actions and pins the hooks here instead of carrying copies, so a fix to a gate
-is one release here and a Dependabot bump in each repo.
+semver preview, a skill version guard, and a workspace sibling-requirements
+check. Each repo calls the workflows and actions and pins the hooks here
+instead of carrying copies, so a fix to a gate is one release here and a
+Dependabot bump in each repo.
 
 Repo-specific config and crate-level local hooks stay in each repo:
 `deny.toml`, `supply-chain/`, `.cargo/mutants.toml`, `.config/nextest.toml`,
@@ -130,6 +131,7 @@ existing jobs):
 | Action | Script | Requires |
 |---|---|---|
 | `actions/skill-version` | `scripts/check-skill-version-bumped.sh` | `actions/checkout` with `fetch-depth: 0` |
+| `actions/sibling-reqs` | `scripts/check-sibling-reqs.sh` | `actions/checkout`, `cargo`, and `jq` on `PATH` |
 
 `actions/skill-version` fails when any file under `skills/<name>/` changes
 without bumping `metadata.version` (a double-quoted string under `metadata:` in
@@ -151,6 +153,17 @@ base (first push, manual run, or rewritten history). It takes no inputs:
       - uses: padamson/rust-ci-workflows/actions/skill-version@<sha> # v0.4.0
 ```
 
+`actions/sibling-reqs` fails when a publishable crate requires a workspace
+sibling at anything other than that sibling's full current version (`0.4.1`,
+`^0.4.1`, or `=0.4.1`, ignoring build metadata and `dev-dependencies`). It is a
+no-op in a single-crate repo, takes no inputs, and fits as a step inside an
+existing job such as `Lint` or `Release references` (set `persist-credentials:
+false` on the job's checkout, since a composite step shares the job's token):
+
+```yaml
+      - uses: padamson/rust-ci-workflows/actions/sibling-reqs@<sha> # v0.5.0
+```
+
 ## Pre-commit hooks
 
 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) exposes the script-based
@@ -159,6 +172,7 @@ gates for `prek` / `pre-commit`:
 | Hook id | Script | Runs on |
 |---|---|---|
 | `skill-version-bumped` | `scripts/check-skill-version-bumped.sh` | `^skills/` |
+| `sibling-reqs` | `scripts/check-sibling-reqs.sh` | `(^|/)Cargo\.toml$` |
 
 Pin the repo by commit SHA with the version in a comment so Dependabot's
 `pre-commit` entry moves the pin:
@@ -166,9 +180,10 @@ Pin the repo by commit SHA with the version in a comment so Dependabot's
 ```yaml
 repos:
   - repo: https://github.com/padamson/rust-ci-workflows
-    rev: <sha> # frozen: v0.4.0
+    rev: <sha> # frozen: v0.5.0
     hooks:
       - id: skill-version-bumped
+      - id: sibling-reqs
 ```
 
 ## Versions

@@ -1,0 +1,14 @@
+name: Check workspace sibling requirements
+description: >-
+  Fail when a publishable crate requires a workspace sibling at anything other
+  than that sibling's full current version. Requires cargo and jq on PATH and
+  an actions/checkout step beforehand.
+
+runs:
+  using: composite
+  steps:
+    - name: Check workspace siblings' required versions
+      shell: bash
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/../../scripts/check-sibling-reqs.sh"

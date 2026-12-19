@@ -4,11 +4,11 @@ This repo holds reusable GitHub Actions workflows (`on: workflow_call`),
 composite actions (`actions/`), and pre-commit hooks (`.pre-commit-hooks.yaml`)
 that the Rust repos call from their `security.yml`, `test.yml`, `release.yml`,
 and `.pre-commit-config.yaml`: `supply-chain.yml`, `mutation.yml`,
-`semver-preview.yml`, and `actions/skill-version`. `README.md` says what each
-does and how to call it.
+`semver-preview.yml`, `actions/skill-version`, and `actions/sibling-reqs`.
+`README.md` says what each does and how to call it.
 
 The crate at the root (`rust-ci-workflows-selftest`) is a fixture, not a
-library. `ci.yml` calls the three workflows and `actions/skill-version`
+library. `ci.yml` calls the three workflows and both composite actions
 against it through `./`, so a change runs end to end on the push before it is
 tagged, and `mutation-sweep.yml` calls `mutation.yml` for the full sweep. Keep
 its tests killing every mutant: the per-diff mutation run is part of this
@@ -36,18 +36,20 @@ What the self-test does not prove:
   can be run against a scratch repo to check the first two; the third waits
   for a caller's red run.
 
-- **A failing skill version check in CI.** This repo has no `skills/`
-  directory, so `ci.yml`'s `skill-version` job proves that
-  `actions/skill-version` resolves `scripts/check-skill-version-bumped.sh` via
-  `$GITHUB_ACTION_PATH` and runs cleanly against a full-history checkout with
-  no skill changes. `scripts/test-check-skill-version-bumped.sh` covers the
-  script's pass and fail cases in temporary git repos.
+- **A failing skill version or sibling-reqs check in CI.** This repo has no
+  `skills/` directory and its root fixture is a single `publish = false` crate,
+  so `ci.yml`'s composite-action steps prove that `actions/skill-version` and
+  `actions/sibling-reqs` resolve their scripts via `$GITHUB_ACTION_PATH` and
+  run cleanly. `scripts/test-check-skill-version-bumped.sh` and
+  `scripts/test-check-sibling-reqs.sh` cover the pass and fail cases in
+  temporary repos.
 
 ## Development commands
 
     actionlint                              # lint workflows (and local action metadata via ci.yml)
     zizmor --offline .                      # security audit (CI runs it online)
     scripts/test-check-skill-version-bumped.sh
+    scripts/test-check-sibling-reqs.sh
     prek validate-manifest .pre-commit-hooks.yaml
     cargo fmt --check
     cargo clippy --all-targets --locked -- -D warnings
