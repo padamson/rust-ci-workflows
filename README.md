@@ -70,6 +70,13 @@ still shows up red. Its inputs:
 | `mutants-args` | string | `""` | Extra arguments for every `cargo mutants` call, parsed as shell words, so quote one that contains spaces. |
 | `setup` | string | `""` | Bash run before the build in both jobs, *e.g.* stubbing wasm-pack output. Append to `$GITHUB_ENV` to set a variable for later steps. |
 
+Both jobs leave `copy_target` at cargo-mutants's default (`false`), so
+`Swatinem/rust-cache` caches only the registry and git sources rather than
+`target/`. Caching `target/` does not pay: copying it into a fresh temporary
+build directory still invalidates Cargo's path-dependent fingerprints, so the
+larger cache restore (roughly 1.6 GB vs 67 MB on a workspace the size of
+`playwright-rust`) costs more time than it saves on the baseline build.
+
 `semver-preview.yml` runs `cargo semver-checks check-release` on each
 publishable crate that has a library target and is already on crates.io.
 It is the early signal for a release's semver gate, not a required check:
