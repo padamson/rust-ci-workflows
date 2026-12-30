@@ -80,10 +80,12 @@ jobs:
     name: Fixture checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Clippy and nextest both build the test cfg, which requires this
-    # under GitHub Actions: see src/lib.rs.
+    # Clippy and nextest both build the test cfg, which requires these
+    # under GitHub Actions: see src/lib.rs. rust-toolchain sets
+    # CARGO_INCREMENTAL to 0.
     env:
       SELFTEST_SETUP: "1"
+      SELFTEST_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -151,5 +153,7 @@ jobs:
     with:
       shards: 2
       mutants-args: --jobs 2
-      # SELFTEST_SETUP: see src/lib.rs.
-      setup: echo "SELFTEST_SETUP=1" >> "$GITHUB_ENV"
+      # SELFTEST_SETUP and SELFTEST_INCREMENTAL: see src/lib.rs.
+      setup: |
+        echo "SELFTEST_SETUP=1" >> "$GITHUB_ENV"
+        echo "SELFTEST_INCREMENTAL=1" >> "$GITHUB_ENV"

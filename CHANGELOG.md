@@ -6,6 +6,13 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `mutation.yml`: the diff job builds mutants with incremental compilation,
+  whatever a caller's `setup` sets `CARGO_INCREMENTAL` to. The full sweep
+  stays non-incremental. A caller that builds through sccache needs
+  `SCCACHE_ALLOW_INCREMENTAL=1` in `setup`.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

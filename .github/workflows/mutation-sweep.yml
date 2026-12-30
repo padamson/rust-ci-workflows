@@ -22,5 +22,7 @@ jobs:
     with:
       shards: 2
       mutants-args: --jobs 2
-      # SELFTEST_SETUP: see src/lib.rs.
-      setup: echo "SELFTEST_SETUP=1" >> "$GITHUB_ENV"
+      # SELFTEST_SETUP and SELFTEST_INCREMENTAL: see src/lib.rs.
+      setup: |
+        echo "SELFTEST_SETUP=1" >> "$GITHUB_ENV"
+        echo "SELFTEST_INCREMENTAL=0" >> "$GITHUB_ENV"

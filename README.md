@@ -68,7 +68,14 @@ still shows up red. Its inputs:
 |---|---|---|---|
 | `shards` | number | `1` | Splits the full sweep into that many jobs, round-robin. |
 | `mutants-args` | string | `""` | Extra arguments for every `cargo mutants` call, parsed as shell words, so quote one that contains spaces. |
-| `setup` | string | `""` | Bash run before the build in both jobs, *e.g.* stubbing wasm-pack output. Append to `$GITHUB_ENV` to set a variable for later steps. |
+| `setup` | string | `""` | Bash run before the build in both jobs, *e.g.* stubbing wasm-pack output. Append to `$GITHUB_ENV` to set a variable for later steps, except `CARGO_INCREMENTAL`, which each job sets itself. |
+
+The diff job builds with `CARGO_INCREMENTAL=1`, since each mutant is a small
+change to one crate. The full sweep builds with `CARGO_INCREMENTAL=0`, as a
+check on the diff job: a compiler bug that reuses stale code could report a
+mutant as caught without testing it. A caller that builds through sccache
+appends `SCCACHE_ALLOW_INCREMENTAL=1` to `$GITHUB_ENV` in `setup`, since
+sccache otherwise exits with an error when `CARGO_INCREMENTAL=1` is set.
 
 Both jobs leave `copy_target` at cargo-mutants's default (`false`), so
 `Swatinem/rust-cache` caches only the registry and git sources rather than
