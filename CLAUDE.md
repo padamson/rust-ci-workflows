@@ -20,7 +20,8 @@ What the self-test does not prove:
   changes a `.rs` file. A push that changes only workflows ends at "no
   Rust source changed since <base>; nothing to mutate". To prove a change
   to `mutation.yml`'s diff job, make a small real edit to `src/lib.rs`
-  (with its test) in the same push.
+  (with its test) in the same push. An edit to the tests alone has no
+  mutants, so the job passes without building anything.
   `mutation-sweep.yml` covers the full sweep, sharded in two, weekly and
   on a manual run. A manual run of `ci.yml` (to recover a push `[skip ci]`
   skipped) mutates nothing, so when the skipped push changed a `.rs` file,

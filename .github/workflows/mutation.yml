@@ -34,7 +34,8 @@ on:
           Bash run before the build in both jobs, for what the build needs
           that is not checked in (e.g. stub wasm-pack output). To set an
           environment variable for later steps, append it to
-          `$GITHUB_ENV`.
+          `$GITHUB_ENV`. `CARGO_INCREMENTAL` is the exception: each job sets
+          its own.
         type: string
         default: ""
 
@@ -128,6 +129,9 @@ jobs:
       # same arguments.
       - name: Run mutation testing
         env:
+          # The diff job builds incrementally. The sweep does not, so that a
+          # rustc bug that reuses stale code cannot hide a mutant from both.
+          CARGO_INCREMENTAL: "0"
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ inputs.shards }}
           MUTANTS_ARGS: ${{ inputs.mutants-args }}
@@ -253,6 +257,10 @@ jobs:
       - name: Run mutation testing on the diff
         if: steps.diff.outputs.rust == 'true'
         env:
+          # Each mutant is a small change to one crate. On this step because
+          # rust-toolchain and rust-cache both write 0 to `$GITHUB_ENV`,
+          # which a step's own `env:` overrides.
+          CARGO_INCREMENTAL: "1"
           MUTANTS_ARGS: ${{ inputs.mutants-args }}
         run: |
           set -euo pipefail
