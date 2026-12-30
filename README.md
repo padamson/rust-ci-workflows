@@ -106,19 +106,19 @@ permissions:
 
 jobs:
   supply-chain:
-    uses: padamson/rust-ci-workflows/.github/workflows/supply-chain.yml@<sha> # v0.5.0
+    uses: padamson/rust-ci-workflows/.github/workflows/supply-chain.yml@<sha> # v0.6.0
     with:
       deny-manifests: |
         fuzz
         crates/site
 
   semver-preview:
-    uses: padamson/rust-ci-workflows/.github/workflows/semver-preview.yml@<sha> # v0.5.0
+    uses: padamson/rust-ci-workflows/.github/workflows/semver-preview.yml@<sha> # v0.6.0
     with:
       setup: echo "PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD=1" >> "$GITHUB_ENV"
 
   mutation:
-    uses: padamson/rust-ci-workflows/.github/workflows/mutation.yml@<sha> # v0.5.0
+    uses: padamson/rust-ci-workflows/.github/workflows/mutation.yml@<sha> # v0.6.0
     with:
       shards: 8
       mutants-args: --test-workspace=true
@@ -164,7 +164,7 @@ base (first push, manual run, or rewritten history). It takes no inputs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: padamson/rust-ci-workflows/actions/skill-version@<sha> # v0.5.0
+      - uses: padamson/rust-ci-workflows/actions/skill-version@<sha> # v0.6.0
 ```
 
 `actions/sibling-reqs` fails when a publishable crate requires a workspace
@@ -175,7 +175,7 @@ existing job such as `Lint` or `Release references` (set `persist-credentials:
 false` on the job's checkout, since a composite step shares the job's token):
 
 ```yaml
-      - uses: padamson/rust-ci-workflows/actions/sibling-reqs@<sha> # v0.5.0
+      - uses: padamson/rust-ci-workflows/actions/sibling-reqs@<sha> # v0.6.0
 ```
 
 ## Pre-commit hooks
@@ -194,7 +194,7 @@ Pin the repo by commit SHA with the version in a comment so Dependabot's
 ```yaml
 repos:
   - repo: https://github.com/padamson/rust-ci-workflows
-    rev: <sha> # frozen: v0.5.0
+    rev: <sha> # frozen: v0.6.0
     hooks:
       - id: skill-version-bumped
       - id: sibling-reqs
