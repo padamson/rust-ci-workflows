@@ -1,6 +1,6 @@
 # prek hooks: run `prek install` once per clone (it writes .git/hooks,
 # which a sandboxed session cannot). Every hook runs a tool already on
-# PATH, so there are no hook revs to pin. CLAUDE.md lists the tools.
+# PATH, so there are no hook revs to pin. AGENTS.md lists the tools.
 repos:
   - repo: local
     hooks:
