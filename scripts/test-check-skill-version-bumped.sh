@@ -15,6 +15,7 @@ TMPDIR_ROOT="$(mktemp -d "${tmpdir%/}/check-skill-version.XXXXXXXXXX")"
 trap 'rm -rf "$TMPDIR_ROOT"' EXIT
 
 failures=0
+last_output=""
 
 init_repo() {
   local dir="$1"
@@ -49,11 +50,10 @@ expect_cmd() {
   local dir="$3"
   shift 3
   local got=0
-  local out
-  out="$(cd "$dir" && "$@" 2>&1)" || got=$?
+  last_output="$(cd "$dir" && "$@" 2>&1)" || got=$?
   if [ "$got" -ne "$want" ]; then
     echo "FAIL [$label]: expected exit $want, got $got" >&2
-    echo "  output: $out" >&2
+    echo "  output: $last_output" >&2
     failures=$((failures + 1))
   fi
 }
@@ -237,10 +237,26 @@ git -C "$r" add "skills/my skill/SKILL.md"
 expect_exit "quoted filename in spaced skill dir with bump passes" 0 "$r"
 git -C "$r" commit -q -m "bump spaced skill"
 
-# 15. Composite action wrapper tests (no checkout, shallow checkout, PR, push).
+# Like expect_action_exit with exit 1, for a guard whose exit code another
+# guard shares: the output must also hold $want, which names the guard.
+expect_action_error() {
+  local label="$1"
+  local want="$2"
+  local dir="$3"
+  shift 3
+  expect_action_exit "$label" 1 "$dir" "$@"
+  if [[ "$last_output" != *"$want"* ]]; then
+    echo "FAIL [action: $label]: output does not name '$want'" >&2
+    echo "  output: $last_output" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+# 15. Composite action wrapper tests (no checkout, shallow checkout, PR, push,
+#     merge queue).
 no_git="$TMPDIR_ROOT/not-a-repo"
 mkdir -p "$no_git"
-expect_action_exit "outside git checkout fails closed" 1 "$no_git" \
+expect_action_error "outside git checkout fails closed" "git checkout" "$no_git" \
   EVENT=push BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
 
 shallow="$TMPDIR_ROOT/shallow"
@@ -258,9 +274,14 @@ expect_action_exit "workflow_dispatch exits 0" 0 "$full_clone" \
   EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
 expect_action_exit "pull_request missing base ref fails closed" 1 "$full_clone" \
   EVENT=pull_request BASE_REF=nonexistent BEFORE="" MERGE_GROUP_BASE=""
+expect_action_exit "merge_group unreachable base fails closed" 1 "$full_clone" \
+  EVENT=merge_group BASE_REF="" BEFORE="" MERGE_GROUP_BASE="0000000000000000000000000000000000000000"
 
 prev_tip="$(git -C "$full_clone" rev-parse HEAD)"
-git -C "$full_clone" checkout -q -b pr-branch
+# As actions/checkout leaves a pull request: a detached HEAD, and the base
+# branch only as origin/main.
+git -C "$full_clone" checkout -q --detach
+git -C "$full_clone" branch -q -D main
 write_skill "$full_clone" demo '"0.6.0"' "Unbumped PR edit."
 git -C "$full_clone" add skills/demo/SKILL.md
 git -C "$full_clone" commit -q -m "unbumped pr edit"
