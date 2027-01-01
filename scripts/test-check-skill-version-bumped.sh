@@ -89,7 +89,8 @@ expect_action_exit() {
   local want="$2"
   local dir="$3"
   shift 3
-  expect_cmd "action: $label" "$want" "$dir" env GITHUB_ACTION_PATH="$REPO_ROOT/actions/skill-version" "$@" bash "$ACTION_RUN"
+  expect_cmd "action: $label" "$want" "$dir" env GITHUB_ACTION_PATH="$REPO_ROOT/actions/skill-version" \
+    DEFAULT_BRANCH=main REF_TYPE=branch "$@" bash "$ACTION_RUN"
 }
 
 # 1. Initial commit (unborn HEAD): valid skill passes, invalid --base exits 2,
@@ -268,10 +269,6 @@ full_clone="$TMPDIR_ROOT/full"
 git clone -q "file://$r" "$full_clone"
 git -C "$full_clone" config user.email "test@example.com"
 git -C "$full_clone" config user.name "Test"
-expect_action_exit "first push (null BEFORE) exits 0" 0 "$full_clone" \
-  EVENT=push BASE_REF="" BEFORE="0000000000000000000000000000000000000000" MERGE_GROUP_BASE=""
-expect_action_exit "workflow_dispatch exits 0" 0 "$full_clone" \
-  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
 expect_action_exit "pull_request missing base ref fails closed" 1 "$full_clone" \
   EVENT=pull_request BASE_REF=nonexistent BEFORE="" MERGE_GROUP_BASE=""
 expect_action_exit "merge_group unreachable base fails closed" 1 "$full_clone" \
@@ -301,6 +298,62 @@ expect_action_exit "push bumped passes" 0 "$full_clone" \
   EVENT=push BASE_REF="" BEFORE="$prev_tip" MERGE_GROUP_BASE=""
 expect_action_exit "merge_group bumped passes" 0 "$full_clone" \
   EVENT=merge_group BASE_REF="" BEFORE="" MERGE_GROUP_BASE="$prev_tip"
+
+# No base in the event. HEAD is ahead of origin/main, as on a branch, so
+# everything since the fork counts: the bump covers the edit after it.
+write_skill "$full_clone" demo '"0.7.0"' "Unbumped edit after the bump."
+git -C "$full_clone" add skills/demo/SKILL.md
+git -C "$full_clone" commit -q -m "unbumped edit after the bump"
+expect_action_exit "branch first push bumped before its last commit passes" 0 "$full_clone" \
+  EVENT=push BASE_REF="" BEFORE="0000000000000000000000000000000000000000" MERGE_GROUP_BASE=""
+expect_action_exit "branch workflow_dispatch bumped before its last commit passes" 0 "$full_clone" \
+  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+
+# The same commit as the tip of main. A manual run checks it alone. A scheduled
+# run has no range, and a tag may gate a release, so neither checks anything.
+git -C "$full_clone" update-ref refs/remotes/origin/main HEAD
+expect_action_exit "main workflow_dispatch unbumped fails" 1 "$full_clone" \
+  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+expect_action_exit "main schedule exits 0" 0 "$full_clone" \
+  EVENT=schedule BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+expect_action_exit "tag push on main exits 0" 0 "$full_clone" \
+  REF_TYPE=tag EVENT=push BASE_REF="" BEFORE="0000000000000000000000000000000000000000" MERGE_GROUP_BASE=""
+expect_action_exit "tag workflow_dispatch on main exits 0" 0 "$full_clone" \
+  REF_TYPE=tag EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+
+# A branch whose unbumped edit is not its last commit.
+write_skill "$full_clone" demo '"0.7.0"' "Unbumped branch edit."
+git -C "$full_clone" add skills/demo/SKILL.md
+git -C "$full_clone" commit -q -m "unbumped branch edit"
+git -C "$full_clone" commit -q --allow-empty -m "no skill change"
+expect_action_exit "branch first push unbumped before its last commit fails" 1 "$full_clone" \
+  EVENT=push BASE_REF="" BEFORE="0000000000000000000000000000000000000000" MERGE_GROUP_BASE=""
+expect_action_exit "branch workflow_dispatch unbumped before its last commit fails" 1 "$full_clone" \
+  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+expect_action_exit "tag push off main exits 0" 0 "$full_clone" \
+  REF_TYPE=tag EVENT=push BASE_REF="" BEFORE="0000000000000000000000000000000000000000" MERGE_GROUP_BASE=""
+
+git -C "$full_clone" update-ref refs/remotes/origin/main HEAD
+expect_action_exit "main workflow_dispatch with no skill change passes" 0 "$full_clone" \
+  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+
+# The default branch is not always main: this one is still at the fork.
+git -C "$full_clone" update-ref refs/remotes/origin/trunk HEAD~2
+expect_action_exit "default branch trunk, unbumped branch fails" 1 "$full_clone" \
+  DEFAULT_BRANCH=trunk EVENT=push BASE_REF="" BEFORE="0000000000000000000000000000000000000000" MERGE_GROUP_BASE=""
+
+# A manual run on an unbumped commit that main has since moved past.
+git -C "$full_clone" checkout -q --detach HEAD~1
+expect_action_exit "workflow_dispatch behind main unbumped fails" 1 "$full_clone" \
+  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
+
+single="$TMPDIR_ROOT/single-commit"
+init_repo "$single"
+write_skill "$single" demo '"0.1.0"'
+git -C "$single" add skills/demo/SKILL.md
+git -C "$single" commit -q -m "initial"
+expect_action_exit "workflow_dispatch on a root commit passes" 0 "$single" \
+  EVENT=workflow_dispatch BASE_REF="" BEFORE="" MERGE_GROUP_BASE=""
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures test(s) failed." >&2

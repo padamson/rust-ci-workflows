@@ -9,17 +9,22 @@ runs:
   steps:
     # The base is the PR base branch's current tip (not the event payload's
     # snapshot, which goes stale when the base moves), the merge queue's base
-    # SHA, or the previous tip on a push. On a first push, manual run,
-    # scheduled run, or rewritten push history there is no shared ancestor, so
-    # the step exits cleanly; on pull_request and merge_group a missing or
-    # unreachable base fails closed so a misconfigured checkout cannot skip the
-    # gate.
+    # SHA, or the previous tip on a push. Without one of those, a branch ahead
+    # of the default branch is compared with where it forked. A manual run on
+    # a commit the default branch already has is compared with HEAD~1. That
+    # checks the last commit alone, so it can disagree with the push's own
+    # check either way. A tag, and any other run on the default
+    # branch (a scheduled run, a force-push), has no range to check and exits
+    # cleanly. On pull_request and merge_group a missing or unreachable base
+    # fails closed so a misconfigured checkout cannot skip the gate.
     - name: Check skill versions against the base
       shell: bash
       env:
         EVENT: ${{ github.event_name }}
         BASE_REF: ${{ github.base_ref }}
         BEFORE: ${{ github.event.before }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        REF_TYPE: ${{ github.ref_type }}
         MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       run: |
         set -euo pipefail
@@ -43,8 +48,21 @@ runs:
             echo "::error::$EVENT base '$base' does not resolve or shares no history with HEAD; ensure actions/checkout ran with fetch-depth: 0."
             exit 1
           fi
-          echo "No reachable base (first push, manual run, or rewritten history); nothing to compare."
-          exit 0
+          if [ "$REF_TYPE" = tag ]; then
+            echo "A tag has no range of its own; nothing to compare."
+            exit 0
+          fi
+          fork="$(git merge-base "origin/$DEFAULT_BRANCH" HEAD 2>/dev/null || true)"
+          if [ -n "$fork" ] && [ "$fork" != "$(git rev-parse HEAD)" ]; then
+            base="$fork"
+            echo "No reachable base in the $EVENT event; comparing against the fork from $DEFAULT_BRANCH ($fork)."
+          elif [ "$EVENT" = workflow_dispatch ] && git rev-parse -q --verify HEAD~1 >/dev/null; then
+            base=HEAD~1
+            echo "No base in a manual run; comparing the last commit against HEAD~1. Earlier commits in the same push are not checked, and a bump made in one of them does not count."
+          else
+            echo "No reachable base; nothing to compare."
+            exit 0
+          fi
         fi
 
         "$GITHUB_ACTION_PATH/../../scripts/check-skill-version-bumped.sh" --base "$base"

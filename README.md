@@ -150,9 +150,20 @@ existing jobs):
 `actions/skill-version` fails when any file under `skills/<name>/` changes
 without bumping `metadata.version` (a double-quoted string under `metadata:` in
 `skills/<name>/SKILL.md`) relative to the PR base branch or the previous push
-tip. It rejects a shallow checkout up front so a caller missing `fetch-depth:
-0` cannot pass silently, and exits 0 with a notice when there is no reachable
-base (first push, manual run, or rewritten history). It takes no inputs:
+tip. With no reachable base, it compares a branch with where it forked from the
+default branch. A tag, and any run on the default branch other than a push or a
+manual run, exits 0 with a notice, as does a force-push there. It rejects a
+shallow checkout up front so a caller missing `fetch-depth: 0` cannot pass
+silently.
+
+A manual run on the default branch is compared with `HEAD~1`, because the event
+does not say where the push began. It checks the last commit only, so its result
+can differ from the push's. It fails when the last commit edits a skill that an
+earlier commit in the same push bumped, and it passes when the unbumped edit is
+in an earlier commit. After a push of several commits that skipped CI, check the
+earlier ones by hand.
+
+The action takes no inputs:
 
 ```yaml
   skill-version:

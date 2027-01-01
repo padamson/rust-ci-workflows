@@ -6,6 +6,16 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `actions/skill-version`: a manual run on the default branch now compares the
+  last commit against `HEAD~1`. It does not see the other commits in the same
+  push, so it can fail where the push passed, or miss an unbumped edit in an
+  earlier commit. A branch's first push, force-push, or manual run
+  compares against where the branch forked from the default branch. These used to
+  pass without comparing, so they can now fail. Affects `github-actions` pins
+  only.
+
 ## [0.6.0] - 2026-12-30
 
 ### Changed
