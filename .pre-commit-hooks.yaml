@@ -5,6 +5,9 @@
   language: script
   pass_filenames: false
   files: ^skills/
+  # A symlink or a submodule is part of a skill too, and neither is a `file`.
+  types: []
+  types_or: [file, symlink, directory]
 
 - id: skill-characters
   name: skill characters

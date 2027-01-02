@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `skill-version-bumped` pre-commit hook: runs when a commit's only change
+  under `skills/` is a symlink or a submodule. It used to skip that commit.
+  Affects `pre-commit` pins only.
+
 ## [0.7.0] - 2027-01-02
 
 ### Added
