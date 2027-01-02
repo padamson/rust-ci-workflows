@@ -6,6 +6,17 @@
   pass_filenames: false
   files: ^skills/
 
+- id: skill-characters
+  name: skill characters
+  description: Skill files may hold only a fixed set of visible characters
+  entry: scripts/check-skill-characters.sh
+  language: script
+  pass_filenames: false
+  files: (?i)^(skills(/|$)|\.gitattributes$)
+  # The check fails a symlink or a submodule, neither of which is a `file`.
+  types: []
+  types_or: [file, symlink, directory]
+
 - id: sibling-reqs
   name: sibling requirements current
   description: Each publishable crate requires its workspace siblings at their full current versions

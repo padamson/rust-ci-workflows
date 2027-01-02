@@ -63,6 +63,13 @@ repos:
         files: ^(scripts/check-skill-version-bumped\.sh|scripts/test-check-skill-version-bumped\.sh|actions/skill-version/)
         pass_filenames: false
 
+      - id: skill-characters-tests
+        name: skill-characters self-tests
+        entry: scripts/test-check-skill-characters.sh
+        language: system
+        files: ^(scripts/check-skill-characters\.sh|scripts/test-check-skill-characters\.sh|actions/skill-characters/)
+        pass_filenames: false
+
       - id: sibling-reqs-tests
         name: sibling-reqs self-tests
         entry: scripts/test-check-sibling-reqs.sh

@@ -1,0 +1,14 @@
+name: Skill character check
+description: >-
+  Fail when a tracked file under skills/ holds a character outside a fixed set
+  of visible ones, such as a zero-width character, a bidirectional control, or
+  a Unicode tag character. Requires an actions/checkout step beforehand.
+
+runs:
+  using: composite
+  steps:
+    - name: Check skill characters
+      shell: bash
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/../../scripts/check-skill-characters.sh"

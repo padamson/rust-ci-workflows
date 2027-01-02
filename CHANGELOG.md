@@ -6,6 +6,19 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `actions/skill-characters` composite action and the `skill-characters`
+  pre-commit hook: fail when a file under `skills/` holds a character outside
+  a fixed set of visible ones (printable ASCII, and the punctuation, symbols,
+  letters, and emoji that the README lists). A diff does not show characters
+  such as zero-width ones and Unicode tags, and an agent reads them. Letters
+  of other scripts, carriage returns, and the U+200D and U+FE0F in some emoji
+  fail too, as do a file that is not UTF-8, a file name with a character
+  outside the set, a symlink or submodule, and a file with an attribute that
+  has Git change it on checkout or in an archive (`filter` and `eol=crlf`, for
+  example). Affects both `github-actions` and `pre-commit` pins.
+
 ### Changed
 
 - `actions/skill-version`: a manual run on the default branch now compares the

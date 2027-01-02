@@ -2,10 +2,10 @@
 
 Reusable GitHub Actions workflows, composite actions, and pre-commit hooks for
 the gates my Rust repos share: cargo-deny and cargo-vet, mutation testing, a
-semver preview, a skill version guard, and a workspace sibling-requirements
-check. Each repo calls the workflows and actions and pins the hooks here
-instead of carrying copies, so a fix to a gate is one release here and a
-Dependabot bump in each repo.
+semver preview, a skill version guard, a check that skills hold only visible
+characters, and a workspace sibling-requirements check. Each repo calls the
+workflows and actions and pins the hooks here instead of carrying copies, so a
+fix to a gate is one release here and a Dependabot bump in each repo.
 
 Repo-specific config and crate-level local hooks stay in each repo:
 `deny.toml`, `supply-chain/`, `.cargo/mutants.toml`, `.config/nextest.toml`,
@@ -145,6 +145,7 @@ existing jobs):
 | Action | Script | Requires |
 |---|---|---|
 | `actions/skill-version` | `scripts/check-skill-version-bumped.sh` | `actions/checkout` with `fetch-depth: 0` |
+| `actions/skill-characters` | `scripts/check-skill-characters.sh` | `actions/checkout`, and `perl` on `PATH` |
 | `actions/sibling-reqs` | `scripts/check-sibling-reqs.sh` | `actions/checkout`, `cargo`, and `jq` on `PATH` |
 
 `actions/skill-version` fails when any file under `skills/<name>/` changes
@@ -178,6 +179,53 @@ The action takes no inputs:
       - uses: padamson/rust-ci-workflows/actions/skill-version@<sha> # v0.6.0
 ```
 
+`actions/skill-characters` fails when a tracked file under `skills/`
+holds a character outside a fixed set of visible ones. An agent reads every
+character of a skill, and a diff does not show some of them (zero-width
+characters, bidirectional controls, Unicode tags, variation selectors), so
+instructions hidden in them get past a review. No list of characters to block
+stays complete, so the check allows these and fails on the rest:
+
+| Allowed | Code points |
+|---|---|
+| Tab, newline, and printable ASCII | U+0009, U+000A, U+0020 to U+007E |
+| Latin-1 letters and signs | U+00A1 to U+00AC, U+00AE to U+00FF |
+| Greek letters that do not pass for Latin ones | `ΓΔΘΛΞΠΣΦΨΩ`, `αβγδεζηθλμξπρςστφψω` |
+| Punctuation (dashes, curly quotes, the ellipsis, bullets) | U+2010 to U+2027, U+2030 to U+205E |
+| Superscripts and subscripts | U+2070, U+2071, U+2074 to U+208E, U+2090 to U+209C |
+| Arrows, mathematical operators, and technical symbols | U+2190 to U+23FF |
+| Box drawing, shapes, symbols, and dingbats | U+2500 to U+27FF |
+| Emoji and pictographs | U+1F300 to U+1FAFF |
+
+Each finding names the file, the line, and the code points. The set starts
+narrow, because widening it later breaks no caller. Some of what fails is
+visible, or easy to commit without noticing:
+
+- A letter of another script, such as Cyrillic, and a Greek letter that passes
+  for a Latin one, such as omicron.
+- A carriage return, so skill files are committed with LF line endings.
+- The U+200D and U+FE0F that some emoji carry, since an exemption would be a
+  place to hide text. An emoji that loses its U+FE0F is still readable. One
+  joined with U+200D has to be replaced.
+- A file that is not UTF-8, which includes an image.
+- A file name that holds a character outside the set.
+- A symlink or a submodule, since the check does not follow it.
+- A file with an attribute that has Git change it on checkout or in an archive:
+  `filter` (Git LFS, say), `working-tree-encoding`, `ident`, `export-subst`, or
+  `eol=crlf`.
+
+It is not a full check for look-alikes. Some symbols in the set still pass for
+ASCII ones, such as U+2212 for a hyphen and U+2215 for a slash, so read a
+command or a URL in a skill with that in mind.
+
+The check reads the index and the whole tree, so it needs no history. It reads
+`Skills/`, or any other case, as well. It takes no inputs and fits as a step
+inside an existing job:
+
+```yaml
+      - uses: padamson/rust-ci-workflows/actions/skill-characters@<sha> # v0.7.0
+```
+
 `actions/sibling-reqs` fails when a publishable crate requires a workspace
 sibling at anything other than that sibling's full current version (`0.4.1`,
 `^0.4.1`, or `=0.4.1`, ignoring build metadata and `dev-dependencies`). It is a
@@ -197,6 +245,7 @@ gates for `prek` / `pre-commit`:
 | Hook id | Script | Runs on |
 |---|---|---|
 | `skill-version-bumped` | `scripts/check-skill-version-bumped.sh` | `^skills/` |
+| `skill-characters` | `scripts/check-skill-characters.sh` | `(?i)^(skills(/\|$)\|\.gitattributes$)` |
 | `sibling-reqs` | `scripts/check-sibling-reqs.sh` | `(^|/)Cargo\.toml$` |
 
 Pin the repo by commit SHA with the version in a comment so Dependabot's
@@ -205,9 +254,10 @@ Pin the repo by commit SHA with the version in a comment so Dependabot's
 ```yaml
 repos:
   - repo: https://github.com/padamson/rust-ci-workflows
-    rev: <sha> # frozen: v0.6.0
+    rev: <sha> # frozen: v0.7.0
     hooks:
       - id: skill-version-bumped
+      - id: skill-characters
       - id: sibling-reqs
 ```
 

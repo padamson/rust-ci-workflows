@@ -74,7 +74,12 @@ jobs:
         run: zizmor --format github .
 
       - name: Run script tests
-        run: scripts/test-check-skill-version-bumped.sh
+        run: |
+          scripts/test-check-skill-version-bumped.sh
+          scripts/test-check-skill-characters.sh
+
+      - name: Check skill characters
+        uses: ./actions/skill-characters # zizmor: ignore[self-repository]
 
   fixture:
     name: Fixture checks
