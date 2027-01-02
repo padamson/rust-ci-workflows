@@ -57,7 +57,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - name: Install zizmor
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: zizmor
           fallback: none
@@ -103,7 +103,7 @@ jobs:
           components: rustfmt, clippy
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-nextest
           fallback: none
