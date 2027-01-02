@@ -4,6 +4,11 @@
 # actions/skill-version/action.yml.
 set -euo pipefail
 
+# As a commit hook this inherits Git's repository variables, which `git -C`
+# does not override, so the cases below would write to the caller's index.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 export GIT_CONFIG_GLOBAL=/dev/null
 export GIT_CONFIG_NOSYSTEM=1
 
